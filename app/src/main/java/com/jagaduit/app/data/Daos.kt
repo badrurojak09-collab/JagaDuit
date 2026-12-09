@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -65,4 +66,37 @@ interface BudgetDao {
             )
         )
     }
+}
+
+@Dao
+interface IncomeDao {
+
+    @Query("SELECT * FROM incomes WHERE createdAt >= :from AND createdAt < :to ORDER BY createdAt DESC")
+    fun observeInRange(from: Long, to: Long): Flow<List<IncomeEntity>>
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM incomes WHERE createdAt >= :from AND createdAt < :to")
+    fun observeTotalInRange(from: Long, to: Long): Flow<Long>
+
+    @Insert
+    suspend fun insert(income: IncomeEntity): Long
+
+    @Delete
+    suspend fun delete(income: IncomeEntity)
+}
+
+@Dao
+interface DebtDao {
+
+    /** Hutang yang paling dekat tenggat tampil lebih dulu. */
+    @Query("SELECT * FROM debts ORDER BY finishBy ASC, id ASC")
+    fun observeAll(): Flow<List<DebtEntity>>
+
+    @Insert
+    suspend fun insert(debt: DebtEntity): Long
+
+    @Update
+    suspend fun update(debt: DebtEntity)
+
+    @Delete
+    suspend fun delete(debt: DebtEntity)
 }

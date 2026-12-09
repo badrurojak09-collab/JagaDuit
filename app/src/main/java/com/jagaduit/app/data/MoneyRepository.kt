@@ -1,5 +1,6 @@
 package com.jagaduit.app.data
 
+import com.jagaduit.app.domain.Period
 import kotlinx.coroutines.flow.Flow
 
 class MoneyRepository(private val db: AppDatabase) {
@@ -7,6 +8,8 @@ class MoneyRepository(private val db: AppDatabase) {
     private val transactionDao = db.transactionDao()
     private val categoryDao = db.categoryDao()
     private val budgetDao = db.budgetDao()
+    private val incomeDao = db.incomeDao()
+    private val debtDao = db.debtDao()
 
     fun observeCategories(): Flow<List<CategoryEntity>> = categoryDao.observeAll()
 
@@ -45,4 +48,38 @@ class MoneyRepository(private val db: AppDatabase) {
     }
 
     suspend fun delete(transaction: TransactionEntity) = transactionDao.delete(transaction)
+
+    // Uang masuk
+
+    fun observeIncomeTotalInRange(from: Long, to: Long): Flow<Long> =
+        incomeDao.observeTotalInRange(from, to)
+
+    suspend fun addIncome(amount: Long, source: String) {
+        incomeDao.insert(IncomeEntity(amount = amount, source = source))
+    }
+
+    // Hutang
+
+    fun observeDebts(): Flow<List<DebtEntity>> = debtDao.observeAll()
+
+    suspend fun addDebt(name: String, remainingAmount: Long, finishBy: Long) {
+        debtDao.insert(
+            DebtEntity(
+                name = name,
+                remainingAmount = remainingAmount,
+                finishBy = finishBy
+            )
+        )
+    }
+
+    suspend fun payDebt(debt: DebtEntity, amount: Long) {
+        val remaining = (debt.remainingAmount - amount).coerceAtLeast(0L)
+        debtDao.update(debt.copy(remainingAmount = remaining))
+    }
+
+    suspend fun deleteDebt(debt: DebtEntity) = debtDao.delete(debt)
+
+    /** Rentang bulan berjalan, dipakai layar hutang untuk hitung sisa bulan. */
+    fun currentMonthRange(now: Long = System.currentTimeMillis()): Period.MonthRange =
+        Period.month(now)
 }

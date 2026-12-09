@@ -49,3 +49,29 @@ data class BudgetEntity(
     val limitAmount: Long,
     val startDate: Long = System.currentTimeMillis()
 )
+
+/**
+ * Uang masuk. Gaji bisa berbeda tiap bulan, jadi dicatat per kejadian.
+ * [source] contoh: "Gaji", "Bonus", "Freelance".
+ */
+@Entity(tableName = "incomes")
+data class IncomeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val amount: Long,
+    val source: String = "Gaji",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+/**
+ * Hutang yang harus lunas pada bulan [finishBy].
+ * Angsuran wajib dihitung ulang tiap bulan: sisa / bulan tersisa.
+ */
+@Entity(tableName = "debts")
+data class DebtEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val remainingAmount: Long,
+    /** Awal bulan target lunas, epoch millis. */
+    val finishBy: Long,
+    val createdAt: Long = System.currentTimeMillis()
+)

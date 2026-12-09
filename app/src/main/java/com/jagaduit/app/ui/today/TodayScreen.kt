@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -35,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,12 +48,14 @@ fun TodayScreen(
     state: TodayUiState,
     onAddTransaction: (amountText: String, categoryId: Long?, note: String) -> Unit,
     onDeleteTransaction: (TransactionEntity) -> Unit,
-    onSaveBudget: (budgetText: String, fixedBillsText: String) -> Unit
+    onSaveBudget: (budgetText: String, fixedBillsText: String) -> Unit,
+    onAddIncome: (amountText: String, source: String) -> Unit
 ) {
     var amountText by rememberSaveable { mutableStateOf("") }
     var noteText by rememberSaveable { mutableStateOf("") }
     var selectedCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
+    var showIncomeDialog by rememberSaveable { mutableStateOf(false) }
 
     val categoryNames = remember(state.categories) {
         state.categories.associate { it.id to it.name }
@@ -68,6 +70,16 @@ fun TodayScreen(
             onSave = { budget, bills ->
                 onSaveBudget(budget, bills)
                 showBudgetDialog = false
+            }
+        )
+    }
+
+    if (showIncomeDialog) {
+        IncomeDialog(
+            onDismiss = { showIncomeDialog = false },
+            onSave = { incomeAmount, source ->
+                onAddIncome(incomeAmount, source)
+                showIncomeDialog = false
             }
         )
     }
@@ -91,7 +103,12 @@ fun TodayScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { SafeToSpendCard(state) }
+            item {
+                SafeToSpendCard(
+                    state = state,
+                    onAddIncomeClick = { showIncomeDialog = true }
+                )
+            }
 
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -199,7 +216,10 @@ fun TodayScreen(
 }
 
 @Composable
-private fun SafeToSpendCard(state: TodayUiState) {
+private fun SafeToSpendCard(
+    state: TodayUiState,
+    onAddIncomeClick: () -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -220,21 +240,33 @@ private fun SafeToSpendCard(state: TodayUiState) {
             )
             Spacer(Modifier.height(8.dp))
 
-            if (!state.hasBudget) {
-                Text(
-                    "Budget bulan ini belum diatur. Tekan \"Atur budget\" di kanan atas."
-                )
+            if (!state.hasFunds) {
+                Text("Belum ada uang masuk bulan ini dan budget belum diatur.")
             } else {
-                Text(
-                    "Sisa ${Money.format(state.remaining)} dari " +
-                        "${Money.format(state.budgetLimit)} · ${state.daysLeft} hari lagi"
-                )
+                val fundsLabel = if (state.incomeThisMonth > 0L) {
+                    "Uang masuk bulan ini"
+                } else {
+                    "Budget bulan ini"
+                }
+                Text("$fundsLabel: ${Money.format(state.funds)}")
+                Text("Sisa ${Money.format(state.remaining)} · ${state.daysLeft} hari lagi")
                 if (state.fixedBillsLeft > 0L) {
                     Text("Tagihan wajib belum dibayar: ${Money.format(state.fixedBillsLeft)}")
                 }
-                if (state.isOverBudget) {
-                    Text("Budget sudah habis bulan ini.", fontWeight = FontWeight.Bold)
+                if (state.debtDueThisMonth > 0L) {
+                    Text("Angsuran hutang bulan ini: ${Money.format(state.debtDueThisMonth)}")
                 }
+                if (state.isOverBudget) {
+                    Text("Uang bulan ini sudah habis.", fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+            TextButton(
+                onClick = onAddIncomeClick,
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Text("+ Catat uang masuk")
             }
         }
     }
@@ -315,13 +347,54 @@ private fun BudgetDialog(
                 HorizontalDivider()
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Angka aman = (budget - pengeluaran - tagihan wajib) / hari tersisa.",
+                    "Angka aman = (uang tersedia - pengeluaran - tagihan - angsuran hutang) / hari tersisa.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = { onSave(budgetText, billsText) }) { Text("Simpan") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal") }
+        }
+    )
+}
+
+@Composable
+private fun IncomeDialog(
+    onDismiss: () -> Unit,
+    onSave: (amountText: String, source: String) -> Unit
+) {
+    var amountText by remember { mutableStateOf("") }
+    var sourceText by remember { mutableStateOf("Gaji") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Catat uang masuk") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it.filter { c -> c.isDigit() }.take(12) },
+                    label = { Text("Nominal") },
+                    prefix = { Text("Rp") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = sourceText,
+                    onValueChange = { sourceText = it.take(30) },
+                    label = { Text("Sumber (gaji, bonus, dll)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(amountText, sourceText) }) { Text("Simpan") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Batal") }
