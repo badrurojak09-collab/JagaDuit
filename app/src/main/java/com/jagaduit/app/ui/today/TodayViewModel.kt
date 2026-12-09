@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jagaduit.app.JagaDuitApp
 import com.jagaduit.app.data.CategoryEntity
+import com.jagaduit.app.data.IncomeEntity
 import com.jagaduit.app.data.MoneyRepository
 import com.jagaduit.app.data.SettingsStore
 import com.jagaduit.app.data.TransactionEntity
@@ -39,6 +40,8 @@ data class TodayUiState(
     val hasFunds: Boolean = false,
     val categories: List<CategoryEntity> = emptyList(),
     val todayTransactions: List<TransactionEntity> = emptyList(),
+    /** Uang masuk bulan ini, terbaru di atas. */
+    val monthIncomes: List<IncomeEntity> = emptyList(),
     val isLoading: Boolean = true,
     val message: String? = null
 )
@@ -83,13 +86,14 @@ class TodayViewModel(
 
     private val contentFlow = combine(
         repository.observeTransactionsInRange(todayRange.startInclusive, todayRange.endExclusive),
-        repository.observeCategories()
-    ) { todayTx, categories ->
-        todayTx to categories
+        repository.observeCategories(),
+        repository.observeIncomeInRange(monthRange.startInclusive, monthRange.endExclusive)
+    ) { todayTx, categories, incomes ->
+        Triple(todayTx, categories, incomes)
     }
 
     private val baseState = combine(moneyFlow, contentFlow) { money, content ->
-        val (todayTx, categories) = content
+        val (todayTx, categories, incomeList) = content
         // Gaji tidak tetap: pakai uang masuk nyata. Budget hanya cadangan.
         val funds = if (money.income > 0L) money.income else money.budgetLimit
         val result = SafeToSpendCalculator.calculate(
@@ -116,6 +120,7 @@ class TodayViewModel(
             hasFunds = funds > 0L,
             categories = categories,
             todayTransactions = todayTx,
+            monthIncomes = incomeList,
             isLoading = false
         )
     }
@@ -149,6 +154,10 @@ class TodayViewModel(
             repository.addIncome(amount = amount, source = source.ifBlank { "Gaji" })
             messageFlow.value = "Uang masuk dicatat: ${Money.format(amount)}."
         }
+    }
+
+    fun deleteIncome(income: IncomeEntity) {
+        viewModelScope.launch { repository.deleteIncome(income) }
     }
 
     fun saveBudgetAndBills(budgetText: String, fixedBillsText: String) {

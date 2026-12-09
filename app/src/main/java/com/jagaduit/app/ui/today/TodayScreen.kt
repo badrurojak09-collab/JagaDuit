@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jagaduit.app.data.IncomeEntity
 import com.jagaduit.app.data.TransactionEntity
 import com.jagaduit.app.util.Money
 
@@ -49,7 +50,8 @@ fun TodayScreen(
     onAddTransaction: (amountText: String, categoryId: Long?, note: String) -> Unit,
     onDeleteTransaction: (TransactionEntity) -> Unit,
     onSaveBudget: (budgetText: String, fixedBillsText: String) -> Unit,
-    onAddIncome: (amountText: String, source: String) -> Unit
+    onAddIncome: (amountText: String, source: String) -> Unit,
+    onDeleteIncome: (IncomeEntity) -> Unit
 ) {
     var amountText by rememberSaveable { mutableStateOf("") }
     var noteText by rememberSaveable { mutableStateOf("") }
@@ -211,6 +213,62 @@ fun TodayScreen(
                     onDelete = { onDeleteTransaction(transaction) }
                 )
             }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Uang masuk bulan ini", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = Money.format(state.incomeThisMonth),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            if (state.monthIncomes.isEmpty()) {
+                item {
+                    Text(
+                        text = "Belum ada uang masuk bulan ini.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            items(state.monthIncomes, key = { it.id }) { income ->
+                IncomeRow(
+                    income = income,
+                    onDelete = { onDeleteIncome(income) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IncomeRow(
+    income: IncomeEntity,
+    onDelete: () -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(income.source, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(
+                text = "+" + Money.format(income.amount),
+                fontWeight = FontWeight.Bold
+            )
+            TextButton(onClick = onDelete) { Text("Hapus") }
         }
     }
 }

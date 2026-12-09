@@ -54,9 +54,14 @@ class MoneyRepository(private val db: AppDatabase) {
     fun observeIncomeTotalInRange(from: Long, to: Long): Flow<Long> =
         incomeDao.observeTotalInRange(from, to)
 
+    fun observeIncomeInRange(from: Long, to: Long): Flow<List<IncomeEntity>> =
+        incomeDao.observeInRange(from, to)
+
     suspend fun addIncome(amount: Long, source: String) {
         incomeDao.insert(IncomeEntity(amount = amount, source = source))
     }
+
+    suspend fun deleteIncome(income: IncomeEntity) = incomeDao.delete(income)
 
     // Hutang
 

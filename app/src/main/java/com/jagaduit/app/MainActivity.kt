@@ -65,7 +65,8 @@ class MainActivity : ComponentActivity() {
                                 onAddTransaction = todayViewModel::addTransaction,
                                 onDeleteTransaction = todayViewModel::deleteTransaction,
                                 onSaveBudget = todayViewModel::saveBudgetAndBills,
-                                onAddIncome = todayViewModel::addIncome
+                                onAddIncome = todayViewModel::addIncome,
+                                onDeleteIncome = todayViewModel::deleteIncome
                             )
                         } else {
                             DebtScreen(
